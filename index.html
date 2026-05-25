@@ -1,0 +1,397 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>App Ordem de Serviço Offline</title>
+    <style>
+        :root {
+            --primary: #1e3c72;
+            --primary-dark: #2a5298;
+            --success: #10b981;
+            --background: #f8fafc;
+            --text: #2c3e50;
+            --gray-light: #cbd5e1;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Segoe UI', system-ui, sans-serif;
+        }
+
+        body {
+            background-color: #e2e8f0;
+            color: var(--text);
+            padding: 15px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 450px;
+            background: white;
+            border-radius: 16px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.1);
+            overflow: hidden;
+            margin-bottom: 20px;
+        }
+
+        .app-header {
+            background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+            color: white;
+            padding: 18px;
+            text-align: center;
+            font-weight: bold;
+            font-size: 1.15rem;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+        }
+
+        .logo-area {
+            width: 35px;
+            height: 35px;
+            border: 2px dashed rgba(255,255,255,0.4);
+            border-radius: 6px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 0.7rem;
+            cursor: pointer;
+            overflow: hidden;
+            position: relative;
+        }
+
+        .logo-area input {
+            position: absolute;
+            opacity: 0;
+            width: 100%;
+            height: 100%;
+            cursor: pointer;
+        }
+
+        .logo-area img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+
+        .app-content {
+            padding: 20px;
+            background-color: var(--background);
+        }
+
+        .form-group {
+            margin-bottom: 15px;
+        }
+
+        label {
+            display: block;
+            font-size: 0.8rem;
+            font-weight: 700;
+            color: #64748b;
+            margin-bottom: 5px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        input[type="text"], input[type="date"], textarea {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid var(--gray-light);
+            border-radius: 8px;
+            font-size: 0.95rem;
+            background-color: white;
+            color: #334155;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+
+        input:focus, textarea:focus {
+            border-color: var(--primary-dark);
+        }
+
+        textarea {
+            resize: none;
+            height: 90px;
+        }
+
+        /* Canvas de Assinatura Interativo */
+        .signature-box {
+            position: relative;
+            background: white;
+            border: 2px dashed var(--gray-light);
+            border-radius: 8px;
+            overflow: hidden;
+        }
+
+        canvas {
+            display: block;
+            width: 100%;
+            height: 120px;
+            background: white;
+            cursor: crosshair;
+        }
+
+        .clear-sig {
+            position: absolute;
+            bottom: 5px;
+            right: 5px;
+            background: rgba(0,0,0,0.5);
+            color: white;
+            border: none;
+            padding: 4px 8px;
+            font-size: 0.75rem;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+
+        .btn-submit {
+            background-color: var(--success);
+            color: white;
+            border: none;
+            width: 100%;
+            padding: 15px;
+            border-radius: 8px;
+            font-size: 1rem;
+            font-weight: bold;
+            cursor: pointer;
+            margin-top: 10px;
+            box-shadow: 0 4px 6px rgba(16, 185, 129, 0.2);
+        }
+
+        .btn-submit:active {
+            transform: scale(0.99);
+        }
+
+        /* Seção do Histórico Local */
+        .os-list {
+            list-style: none;
+        }
+
+        .os-item {
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            margin-bottom: 10px;
+            border-left: 4px solid var(--primary);
+            box-shadow: 0 2px 4px rgba(0,0,0,0.02);
+        }
+
+        .os-title {
+            font-weight: bold;
+            font-size: 0.95rem;
+            color: #1e293b;
+        }
+
+        .os-meta {
+            font-size: 0.8rem;
+            color: #64748b;
+            margin-top: 5px;
+        }
+
+        .badge-pdf {
+            display: inline-block;
+            background-color: #d1fae5;
+            color: #065f46;
+            font-size: 0.75rem;
+            padding: 2px 6px;
+            border-radius: 4px;
+            font-weight: bold;
+            margin-top: 8px;
+        }
+        
+        .empty-state {
+            text-align: center;
+            color: #94a3b8;
+            font-size: 0.9rem;
+            padding: 20px 0;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- FORMULÁRIO DE NOVA OS -->
+    <div class="container">
+        <div class="app-header">
+            <div class="logo-area" id="logoContainer" title="Clique para trocar a logo">
+                <span id="logoText">Logo</span>
+                <input type="file" id="logoInput" accept="image/*">
+            </div>
+            <span>Nova Ordem de Serviço</span>
+        </div>
+        
+        <form class="app-content" id="osForm">
+            <div class="form-group">
+                <label>Cliente (Cadastro Simples)</label>
+                <input type="text" id="cliente" required placeholder="Nome do Cliente ou Empresa">
+            </div>
+
+            <div class="form-group">
+                <label>Data da Execução</label>
+                <input type="date" id="dataExecucao" required>
+            </div>
+
+            <div class="form-group">
+                <label>Descrição do Serviço</label>
+                <textarea id="descricao" required placeholder="Detalhes do serviço prestado..."></textarea>
+            </div>
+
+            <div class="form-group">
+                <label>Responsável pelo Serviço (Solicitante)</label>
+                <input type="text" id="responsavel" required placeholder="Quem autorizou ou acompanhou">
+            </div>
+
+            <div class="form-group">
+                <label>Responsável por Executar (Técnico)</label>
+                <input type="text" id="executor" required placeholder="Nome do técnico em campo">
+            </div>
+
+            <div class="form-group">
+                <label>Assinatura Digital com o Dedo</label>
+                <div class="signature-box">
+                    <canvas id="sigCanvas"></canvas>
+                    <button type="button" class="clear-sig" id="clearBtn">Limpar</button>
+                </div>
+            </div>
+
+            <button type="submit" class="btn-submit">Salvar Local & Gerar OS</button>
+        </form>
+    </div>
+
+    <!-- LISTAGEM HISTÓRICO OFFLINE -->
+    <div class="container">
+        <div class="app-header" style="background: #2c3e50;">
+            <span>Histórico de OS no Celular</span>
+        </div>
+        <div class="app-content">
+            <ul class="os-list" id="historyList">
+                <!-- Injetado dinamicamente via JS -->
+            </ul>
+        </div>
+    </div>
+
+    <!-- LOGICA SCRIPT OFFLINE (HTML5/INTERATIVIDADE) -->
+    <script>
+        // Data Atual Padrão
+        document.getElementById('dataExecucao').valueAsDate = new Date();
+
+        // Configuração de Troca de Logo
+        const logoInput = document.getElementById('logoInput');
+        const logoContainer = document.getElementById('logoContainer');
+        
+        logoInput.addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(event) {
+                    logoContainer.innerHTML = `<img src="${event.target.result}" alt="Logo">`;
+                    localStorage.setItem('app_logo', event.target.result);
+                }
+                reader.readAsDataURL(file);
+            }
+        });
+
+        // Carregar logo do cache local se existir
+        const savedLogo = localStorage.getItem('app_logo');
+        if (savedLogo) {
+            logoContainer.innerHTML = `<img src="${savedLogo}" alt="Logo">`;
+        }
+
+        // Sistema de Assinatura no Canvas (Dedo/Mouse)
+        const canvas = document.getElementById('sigCanvas');
+        const ctx = canvas.getContext('2d');
+        let drawing = false;
+
+        function resizeCanvas() {
+            canvas.width = canvas.parentElement.clientWidth;
+        }
+        window.addEventListener('resize', resizeCanvas);
+        resizeCanvas();
+
+        ctx.strokeStyle = "#1e3c72";
+        ctx.lineWidth = 2;
+
+        function getPos(e) {
+            const rect = canvas.getBoundingClientRect();
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            return { x: clientX - rect.left, y: clientY - rect.top };
+        }
+
+        function startDrawing(e) { drawing = true; draw(e); }
+        function stopDrawing() { drawing = false; ctx.beginPath(); }
+        function draw(e) {
+            if (!drawing) return;
+            e.preventDefault();
+            const pos = getPos(e);
+            ctx.lineTo(pos.x, pos.y);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(pos.x, pos.y);
+        }
+
+        canvas.addEventListener('mousedown', startDrawing);
+        canvas.addEventListener('mouseup', stopDrawing);
+        canvas.addEventListener('mousemove', draw);
+        canvas.addEventListener('touchstart', startDrawing);
+        canvas.addEventListener('touchend', stopDrawing);
+        canvas.addEventListener('touchmove', draw);
+
+        document.getElementById('clearBtn').addEventListener('click', () => {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+        });
+
+        // Gerenciamento das Ordens de Serviço (CRUD LocalStorage)
+        const osForm = document.getElementById('osForm');
+        const historyList = document.getElementById('historyList');
+
+        function loadHistory() {
+            const history = JSON.parse(localStorage.getItem('os_history') || '[]');
+            if (history.length === 0) {
+                historyList.innerHTML = `<div class="empty-state">Nenhuma Ordem de Serviço salva no celular.</div>`;
+                return;
+            }
+            historyList.innerHTML = history.map((os, index) => `
+                <li class="os-item">
+                    <div class="os-title">#${1000 + index} - ${os.cliente}</div>
+                    <div class="os-meta">Técnico: ${os.executor} | Data: ${os.data}</div>
+                    <span class="badge-pdf">✓ PDF Local Pronto</span>
+                </li>
+            `).reverse().join('');
+        }
+
+        osForm.addEventListener('submit', function(e) {
+            e.preventDefault();
+            
+            const newOS = {
+                cliente: document.getElementById('cliente').value,
+                data: document.getElementById('dataExecucao').value,
+                descricao: document.getElementById('descricao').value,
+                responsavel: document.getElementById('responsavel').value,
+                executor: document.getElementById('executor').value
+            };
+
+            const history = JSON.parse(localStorage.getItem('os_history') || '[]');
+            history.push(newOS);
+            localStorage.setItem('os_history', JSON.stringify(history));
+
+            // Reset do formulário e recarrega histórico
+            osForm.reset();
+            document.getElementById('dataExecucao').valueAsDate = new Date();
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            loadHistory();
+            
+            alert('Ordem de Serviço salva localmente no aparelho com sucesso!');
+        });
+
+        // Inicialização primária
+        loadHistory();
+    </script>
+</body>
+</html>
